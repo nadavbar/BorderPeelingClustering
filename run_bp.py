@@ -1,3 +1,5 @@
+#!/usr/bin/env python2
+
 import argparse
 import numpy as np
 import clustering_tools as ct
@@ -21,12 +23,14 @@ parser.add_argument('--pca', type=int, metavar='<dimension>',
                     help='Perform dimensionality reduction using PCA to the given dimension before running the clustering', required=False)
 parser.add_argument('--spectral', type=int, metavar='<dimension>',
                     help='Perform sepctral embdding to the given dimension before running the clustering (If comibined with PCA, PCA is performed first)', required=False)
+parser.add_argument("--plot", help="Plot", action="store_true")
 
 args = parser.parse_args()
 
 output_file_path = args.output
 input_file_path =  args.input
 input_has_labels = not args.no_labels
+plot = args.plot
 
 pca_dim = args.pca
 spectral_dim = args.spectral
@@ -69,7 +73,7 @@ print "Running Border-Peeling clustering on: %s"%input_file_path
 lambda_estimate = bt.estimate_lambda(embeddings, k)
 bp = BorderPeel.BorderPeel(mean_border_eps=mean_border_eps, max_iterations=max_iterations, k=k, plot_debug_output_dir = None,
                 min_cluster_size = min_cluster_size, dist_threshold = lambda_estimate, convergence_constant = 0, link_dist_expansion_factor = C,
-                verbose = True, border_precentile = border_precentile, stopping_precentile=stopping_precentile)
+                verbose = True, border_precentile = border_precentile, stopping_precentile=stopping_precentile, plot=plot)
 
 clusters = bp.fit_predict(embeddings)
 
