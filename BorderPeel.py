@@ -34,7 +34,7 @@ class BorderPeel(BaseEstimator, ClusterMixin):
                     mean_border_eps=-1, k=20, plot_debug_output_dir = None, min_cluster_size = 3,
                     dist_threshold = 3, convergence_constant = 0, link_dist_expansion_factor = 3,
                     verbose = True, border_precentile = 0.1, stopping_precentile=0, merge_core_points=True,
-                    debug_marker_size=70):
+                    debug_marker_size=70, plot=False, prefix=""):
         self.method = method
         self.k = k
         self.plot_debug_output_dir = plot_debug_output_dir
@@ -49,6 +49,9 @@ class BorderPeel(BaseEstimator, ClusterMixin):
         self.max_iterations = max_iterations
         self.mean_border_eps = mean_border_eps
         self.debug_marker_size = debug_marker_size
+
+        self.plot = plot
+        self.prefix = prefix
 
         # out fields:
         self.labels_ = None
@@ -78,7 +81,7 @@ class BorderPeel(BaseEstimator, ClusterMixin):
                            dist_threshold=self.dist_threshold, link_dist_expansion_factor=self.link_dist_expansion_factor,
                            verbose=self.verbose, vis_data=X_plot_projection, min_cluster_size=self.min_cluster_size,
                            stopping_precentile=self.stopping_precentile, should_merge_core_points=self.merge_core_points,
-                           debug_marker_size=self.debug_marker_size)
+                           debug_marker_size=self.debug_marker_size, plot=self.plot, prefix=self.prefix)
 
         self.labels_, self.core_points, self.non_merged_core_points, \
         self.data_sets_by_iterations, self.associations, self.link_thresholds, \
