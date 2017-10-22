@@ -11,6 +11,8 @@ from sklearn.metrics import adjusted_mutual_info_score
 from sklearn.metrics import adjusted_rand_score
 from sklearn.manifold import SpectralEmbedding
 
+import os
+
 
 parser = argparse.ArgumentParser(description='Border-Peeling Clustering')
 parser.add_argument('--input', type=str, metavar='<file path>',
@@ -70,10 +72,12 @@ if spectral_dim is not None:
 
 print "Running Border-Peeling clustering on: %s"%input_file_path
 
+name, ext = os.path.splitext(os.path.basename(input_file_path))
+
 lambda_estimate = bt.estimate_lambda(embeddings, k)
 bp = BorderPeel.BorderPeel(mean_border_eps=mean_border_eps, max_iterations=max_iterations, k=k, plot_debug_output_dir = None,
                 min_cluster_size = min_cluster_size, dist_threshold = lambda_estimate, convergence_constant = 0, link_dist_expansion_factor = C,
-                verbose = True, border_precentile = border_precentile, stopping_precentile=stopping_precentile, plot=plot)
+                verbose = True, border_precentile = border_precentile, stopping_precentile=stopping_precentile, plot=plot, prefix=name)
 
 clusters = bp.fit_predict(embeddings)
 
