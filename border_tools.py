@@ -6,7 +6,11 @@ from python_algorithms.basic import union_find
 from time import time
 import numpy as np
 import copy
-
+import matplotlib.pyplot as plt
+import matplotlib.animation as animation
+from images2gif import writeGif
+from PIL import Image
+import numpy
 
 def rknn_with_distance_transform(data, k, transform):
     rows_count = len(data)
@@ -17,20 +21,24 @@ def rknn_with_distance_transform(data, k, transform):
     nbrs = NearestNeighbors(n_neighbors=k).fit(data)
     distances, indices = nbrs.kneighbors()
 
+    rks = np.zeros(rows_count)
+
     for index, indRow, distRow in zip(xrange(len(indices)), indices,distances):
 
         for i,d in zip(indRow, distRow):
-            transform(rknn_values, index, i,d, indices, distances, k)
+            transform(rknn_values, index, i,d, indices, distances, k, rks)
 
-    return (rknn_values, nbrs)
+    return (rknn_values, nbrs, rks)
 
-def exp_local_scaling_transform(rknnValues, first_index, second_index, dist, indices, distances, k):
+def exp_local_scaling_transform(rknnValues, first_index, second_index, dist, indices, distances, k, rks):
     first_scale_index = k
     if len(distances[first_index]) <= first_scale_index:
         first_scale_index = len(distances[first_index]) - 1
 
     local_sigma = distances[first_index][first_scale_index]
     rknnValues[second_index] = rknnValues[second_index] + np.exp(-(dist * dist) /(local_sigma * local_sigma))
+    # rknnValues[second_index] = rknnValues[second_index] + 1
+    rks[second_index] = rks[second_index] + 1
 
 
 def border_peel_rknn_exp_transform_local(data, k, threshold, iterations, debug_output_dir=None,
@@ -42,8 +50,121 @@ def border_peel_rknn_exp_transform_local(data, k, threshold, iterations, debug_o
                       dist_threshold=dist_threshold, link_dist_expansion_factor=link_dist_expansion_factor,
                       verbose=verbose)
 
+crk_mean = []
+cb_mean = []
+cf_mean = []
+
+brk_mean = []
+bb_mean = []
+bf_mean = []
+
+c = []
+b = []
+
+def plot_all(original_data, prefix):
+    ims=[]
+
+    fig = plt.figure()
+    x = []
+    y = []
+    for p in original_data:
+        x.append(p[0])
+        y.append(p[1])
+    plt.scatter(x, y, c="yellow")
+
+    fig.canvas.draw()
+    im = Image.frombytes("RGB", fig.canvas.get_width_height(), fig.canvas.tostring_rgb())
+    ims.append(im)
+    im = Image.frombytes("RGB", fig.canvas.get_width_height(), fig.canvas.tostring_rgb())
+    ims.append(im)
+
+
+    for i in xrange(len(c)):
+        fig = plt.figure()
+        c_ = c[i]
+        b_ = b[i]
+        x = []
+        y = []
+        for p in original_data:
+            x.append(p[0])
+            y.append(p[1])
+        plt.scatter(x, y, c="gray")
+        x = []
+        y = []
+        for p in c_:
+            x.append(p[0])
+            y.append(p[1])
+        plt.scatter(x, y, c="yellow")
+        x = []
+        y = []
+        for p in b_:
+            x.append(p[0])
+            y.append(p[1])
+        plt.scatter(x, y, c="red")
+
+        fig.canvas.draw()
+        im = Image.frombytes("RGB", fig.canvas.get_width_height(), fig.canvas.tostring_rgb())
+        ims.append(im)
+
+    fig = plt.figure()
+    c_ = c[i]
+    b_ = b[i]
+    x = []
+    y = []
+    for p in original_data:
+        x.append(p[0])
+        y.append(p[1])
+    plt.scatter(x, y, c="gray")
+    x = []
+    y = []
+    for p in c_:
+        x.append(p[0])
+        y.append(p[1])
+    plt.scatter(x, y, c="yellow")
+    x = []
+    y = []
+    for p in b_:
+        x.append(p[0])
+        y.append(p[1])
+    plt.scatter(x, y, c="gray")
+
+    fig.canvas.draw()
+    im = Image.frombytes("RGB", fig.canvas.get_width_height(), fig.canvas.tostring_rgb())
+    ims.append(im)
+    ims[0].save(prefix + "_animation.gif", save_all=True, append_images=ims, duration=1000)
+
+    plt.close("all")
+
+    plt.rc('text', usetex=True)
+    plt.rc('font', family='serif')
+
+    plt.figure()
+    cline, = plt.plot(xrange(len(crk_mean)), crk_mean, label='center')
+    bline, = plt.plot(xrange(len(brk_mean)), brk_mean, label='border')
+    plt.xlabel("t", fontsize=16)
+    plt.ylabel(r'\bar{rk}', fontsize=16)
+    plt.legend(handles=[cline, bline])
+    plt.savefig(prefix + "_rk.png")
+
+    plt.figure()
+    cline, = plt.plot(xrange(len(cb_mean)), cb_mean, label='center')
+    bline, = plt.plot(xrange(len(bb_mean)), bb_mean, label='border')
+    plt.xlabel("t", fontsize=16)
+    plt.ylabel(r'\bar{b}', fontsize=16)
+    plt.legend(handles=[cline, bline])
+    plt.savefig(prefix + "_b.png")
+
+    plt.figure()
+    cline, = plt.plot(xrange(len(cf_mean)), cf_mean, label='center')
+    bline, = plt.plot(xrange(len(bf_mean)), bf_mean, label='border')
+    plt.xlabel("t", fontsize=16)
+    plt.ylabel(r'\bar{f}', fontsize=16)
+    plt.legend(handles=[cline, bline])
+    plt.savefig(prefix + "_f.png")
+
 def border_peel_single(data, border_func, threshold_func, precentile=0.1, verbose=False):
-    border_values, nbrs = border_func(data)
+    border_values, nbrs, rks = border_func(data)
+
 
     if border_values is None:
         return None,None,None
@@ -59,6 +180,23 @@ def border_peel_single(data, border_func, threshold_func, precentile=0.1, verbos
         filter = border_values > threshold_value
     else:
         filter = threshold_func(border_values)
+
+    print "Center Points |RNN| :", np.mean(rks[filter == True])
+    print "Center Points b :", np.mean(border_values[filter == True])
+    print "Center Points f :", np.mean(border_values[filter == True]) / np.mean(rks[filter == True])
+    print "Border Points |RNN| :", np.mean(rks[filter == False])
+    print "Border Points b :", np.mean(border_values[filter == False])
+    print "Border Points f :", np.mean(border_values[filter == False]) / np.mean(rks[filter == False])
+    crk_mean.append(np.mean(rks[filter == True]))
+    cb_mean.append(np.mean(border_values[filter == True]))
+    cf_mean.append(np.mean(border_values[filter == True]) / np.mean(rks[filter == True]))
+    brk_mean.append(np.mean(rks[filter == False]))
+    bb_mean.append(np.mean(border_values[filter == False]))
+    bf_mean.append(np.mean(border_values[filter == False]) / np.mean(rks[filter == False]))
+
+    c.append(data[filter == True])
+    b.append(data[filter == False])
+
 
     return filter, border_values, nbrs
 
@@ -142,7 +280,7 @@ def border_peel(data, border_func, threshold_func, max_iterations = 150, min_ite
                     plot_debug_output_dir = None, min_cluster_size = 3,
                     dist_threshold = 3, convergence_constant = 0, link_dist_expansion_factor = 3,
                     k = 10, verbose = True, precentile = 0.1, vis_data = None, stopping_precentile=0,
-                    should_merge_core_points=True, debug_marker_size=70):
+                    should_merge_core_points=True, debug_marker_size=70, plot=False, prefix=""):
     # a hash of tuples to indices
 
     watch = StopWatch()
@@ -363,6 +501,9 @@ def border_peel(data, border_func, threshold_func, max_iterations = 150, min_ite
         plt_dbg_session.plot_clusters_and_save(original_vis_data, clusters)
 
     watch.t("before return")
+
+    if plot:
+        plot_all(original_data, prefix)
 
     return clusters, core_points, non_merged_core_points, data_sets, uf_map, link_thresholds, \
            border_values_per_iteration, original_indices
